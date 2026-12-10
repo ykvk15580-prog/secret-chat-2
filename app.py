@@ -1,14 +1,12 @@
 import os
 import random
 import string
-from flask import Flask, render_template_string
-from flask_socketio import SocketIO, join_room, emit
+from flask import Flask, render_template_string, request, jsonify
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'secret_chat_key_123'
-socketio = SocketIO(app, cors_allowed_origins="*")
 
-active_rooms = set()
+# सभी चैट रूम और मैसेज स्टोर करने के लिए
+rooms = {}
 
 HTML_CODE = """
 <!DOCTYPE html>
@@ -17,7 +15,6 @@ HTML_CODE = """
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>गुप्त ग्रुप चैट</title>
-    <script src="https://socket.io"></script>
     <style>
         body {
             background-color: #121212;
@@ -72,12 +69,17 @@ HTML_CODE = """
             cursor: pointer;
             margin-top: 10px;
         }
+        #status {
+            margin-top: 12px;
+            font-size: 14px;
+            color: #00e676;
+        }
         #chat-box {
             display: none;
             text-align: left;
         }
         #messages {
-            height: 250px;
+            height: 260px;
             overflow-y: auto;
             background: #252525;
             padding: 10px;
@@ -85,18 +87,21 @@ HTML_CODE = """
             margin-bottom: 10px;
         }
         .msg {
-            margin: 5px 0;
-            padding: 6px 10px;
-            background: #333;
-            border-radius: 5px;
+            margin: 6px 0;
+            padding: 8px 10px;
+            background: #333333;
+            border-radius: 6px;
+            word-wrap: break-word;
         }
         .code-display {
             background: #2e7d32;
-            padding: 8px;
-            border-radius: 5px;
+            padding: 10px;
+            border-radius: 6px;
             text-align: center;
             margin-bottom: 10px;
             font-weight: bold;
+            font-size: 17px;
+            letter-spacing: 1px;
         }
     </style>
 </head>
@@ -109,6 +114,7 @@ HTML_CODE = """
     <p>या</p>
     <input type="text" id="room-code" placeholder="दोस्त का भेजा कोड डालें">
     <button class="btn-blue" onclick="joinRoom()">कोड से चैट में जुड़ें</button>
+    <div id="status">चैट तैयार है! अपना नाम लिखकर बटन दबाएं।</div>
 </div>
 
 <div class="container" id="chat-box">
@@ -119,9 +125,10 @@ HTML_CODE = """
 </div>
 
 <script>
-    const socket = io();
     let currentRoom = "";
     let myName = "";
+    let lastCount = 0;
+    const statusDiv = document.getElementById("status");
 
     function createRoom() {
         myName = document.getElementById("username").value.trim();
@@ -129,7 +136,24 @@ HTML_CODE = """
             alert("कृपया पहले अपना नाम लिखें!");
             return;
         }
-        socket.emit("create_room", { username: myName });
+        statusDiv.style.color = "#ffeb3b";
+        statusDiv.innerText = "नया कोड बन रहा है, कृपया रुकें...";
+
+        fetch("/create_room", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: myName })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === "ok") {
+                openChat(data.room);
+            }
+        })
+        .catch(() => {
+            statusDiv.style.color = "#ff5252";
+            statusDiv.innerText = "नेटवर्क धीमा है, कृपया दोबारा बटन दबाएं।";
+        });
     }
 
     function joinRoom() {
@@ -139,37 +163,67 @@ HTML_CODE = """
             alert("कृपया अपना नाम और कोड दोनों डालें!");
             return;
         }
-        socket.emit("join_room", { username: myName, room: code });
+        statusDiv.style.color = "#ffeb3b";
+        statusDiv.innerText = "चैट में जुड़ रहे हैं...";
+
+        fetch("/join_room", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: myName, room: code })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === "ok") {
+                openChat(data.room);
+            } else {
+                statusDiv.style.color = "#ff5252";
+                statusDiv.innerText = data.msg;
+                alert(data.msg);
+            }
+        })
+        .catch(() => {
+            statusDiv.style.color = "#ff5252";
+            statusDiv.innerText = "नेटवर्क धीमा है, कृपया दोबारा प्रयास करें।";
+        });
     }
 
-    socket.on("room_joined", function(data) {
-        currentRoom = data.room;
+    function openChat(room) {
+        currentRoom = room;
         document.getElementById("login-box").style.display = "none";
         document.getElementById("chat-box").style.display = "block";
         document.getElementById("active-code").innerText = "आपका यूनिक कोड: " + currentRoom;
-    });
-
-    socket.on("error_msg", function(data) {
-        alert(data.msg);
-    });
+        loadMessages();
+        setInterval(loadMessages, 1500);
+    }
 
     function sendMessage() {
         const input = document.getElementById("msg-input");
         const msg = input.value.trim();
-        if (msg && currentRoom) {
-            socket.emit("send_message", { room: currentRoom, username: myName, msg: msg });
-            input.value = "";
-        }
+        if (!msg || !currentRoom) return;
+
+        input.value = "";
+        fetch("/send_message", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ room: currentRoom, username: myName, msg: msg })
+        }).then(() => loadMessages());
     }
 
-    socket.on("receive_message", function(data) {
-        const messagesDiv = document.getElementById("messages");
-        const p = document.createElement("div");
-        p.className = "msg";
-        p.innerHTML = "<strong>" + data.username + ":</strong> " + data.msg;
-        messagesDiv.appendChild(p);
-        messagesDiv.scrollTop = messagesDiv.scrollHeight;
-    });
+    function loadMessages() {
+        if (!currentRoom) return;
+        fetch("/get_messages/" + currentRoom)
+        .then(res => res.json())
+        .then(data => {
+            if (data.messages && data.messages.length !== lastCount) {
+                lastCount = data.messages.length;
+                const messagesDiv = document.getElementById("messages");
+                messagesDiv.innerHTML = data.messages.map(m =>
+                    `<div class="msg"><strong>${m.username}:</strong> ${m.msg}</div>`
+                ).join("");
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }
+        });
+    }
 </script>
 
 </body>
@@ -183,33 +237,38 @@ def generate_code():
 def index():
     return render_template_string(HTML_CODE)
 
-@socketio.on('create_room')
-def handle_create(data):
-    username = data.get('username')
+@app.route('/create_room', methods=['POST'])
+def create_room():
+    data = request.get_json()
+    username = data.get('username', 'यूज़र')
     room = generate_code()
-    active_rooms.add(room)
-    join_room(room)
-    emit('room_joined', {'room': room})
-    emit('receive_message', {'username': 'सिस्टम', 'msg': f'{username} ने चैट रूम बनाया है।'}, room=room)
+    rooms[room] = [{'username': 'सिस्टम', 'msg': f'{username} ने चैट रूम बनाया है।'}]
+    return jsonify({'status': 'ok', 'room': room})
 
-@socketio.on('join_room')
-def handle_join(data):
-    username = data.get('username')
-    room = data.get('room')
-    if room in active_rooms:
-        join_room(room)
-        emit('room_joined', {'room': room})
-        emit('receive_message', {'username': 'सिस्टम', 'msg': f'{username} चैट में शामिल हुए।'}, room=room)
-    else:
-        emit('error_msg', {'msg': 'गलत कोड! कृपया सही कोड डालें या नया कोड बनाएं।'})
+@app.route('/join_room', methods=['POST'])
+def join_room():
+    data = request.get_json()
+    username = data.get('username', 'यूज़र')
+    room = data.get('room', '').strip().upper()
+    if room in rooms:
+        rooms[room].append({'username': 'सिस्टम', 'msg': f'{username} चैट में शामिल हुए।'})
+        return jsonify({'status': 'ok', 'room': room})
+    return jsonify({'status': 'error', 'msg': 'गलत कोड! कृपया सही कोड डालें या नया कोड बनाएं।'})
 
-@socketio.on('send_message')
-def handle_message(data):
+@app.route('/send_message', methods=['POST'])
+def send_message():
+    data = request.get_json()
     room = data.get('room')
     username = data.get('username')
     msg = data.get('msg')
-    emit('receive_message', {'username': username, 'msg': msg}, room=room)
+    if room in rooms and msg:
+        rooms[room].append({'username': username, 'msg': msg})
+    return jsonify({'status': 'ok'})
+
+@app.route('/get_messages/<room>')
+def get_messages(room):
+    return jsonify({'messages': rooms.get(room, [])})
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
-    socketio.run(app, host='0.0.0.0', port=port)
+    app.run(host='0.0.0.0', port=port)
