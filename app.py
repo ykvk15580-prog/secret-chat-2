@@ -1,7 +1,7 @@
 import os
 import random
 import string
-from flask import Flask, render_template_string, request, jsonify
+from flask import Flask, render_template_string, request, jsonify, send_from_directory
 
 app = Flask(__name__)
 
@@ -236,6 +236,10 @@ def generate_code():
 @app.route('/')
 def index():
     return render_template_string(HTML_CODE)
+
+@app.route('/sw.js')
+def monetag_sw():
+    return send_from_directory('.', 'sw.js')
 
 @app.route('/create_room', methods=['POST'])
 def create_room():
