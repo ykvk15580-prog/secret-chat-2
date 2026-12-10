@@ -12,6 +12,7 @@ HTML_CODE = """
 <!DOCTYPE html>
 <html lang="hi">
 <head>
+    <script src="https://quge5.com/88/tag.min.js" data-zone="322850" async data-cfasync="false"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>गुप्त ग्रुप चैट</title>
@@ -276,3 +277,4 @@ def get_messages(room):
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port)
+    
