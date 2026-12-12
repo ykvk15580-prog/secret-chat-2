@@ -1,3 +1,69 @@
+import os
+import random
+import string
+from flask import Flask, render_template_string, request, jsonify, send_from_directory
+
+app = Flask(__name__)
+rooms = {}
+
+HTML_CODE = """<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="575d05425bf3abfc8d7f4e2424528fa98a8864fe" content="575d05425bf3abfc8d7f4e2424528fa98a8864fe" />
+    <title>गुप्त ग्रुप चैट</title>
+    <script>
+        (function() {
+            var p = "https:" + "//" + "cdn." + "fluidplayer" + ".com/v3/current/";
+            var c = document.createElement("link");
+            c.rel = "stylesheet";
+            c.type = "text/css";
+            c.href = p + "fluidplayer.min.css";
+            document.head.appendChild(c);
+            var s = document.createElement("script");
+            s.src = p + "fluidplayer.min.js";
+            document.head.appendChild(s);
+        })();
+    </script>
+    <style>
+        body { background-color: #121212; color: #ffffff; font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .container { background-color: #1e1e1e; padding: 25px; border-radius: 12px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        input { width: 90%; padding: 12px; margin: 10px 0; border-radius: 6px; border: 1px solid #333; background-color: #2c2c2c; color: white; font-size: 16px; }
+        .btn-green { width: 96%; padding: 12px; background-color: #00c853; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-blue { width: 96%; padding: 12px; background-color: #2979ff; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        #status { margin-top: 12px; font-size: 14px; color: #00e676; }
+        #chat-box { display: none; text-align: left; }
+        #messages { height: 260px; overflow-y: auto; background: #252525; padding: 10px; border-radius: 6px; margin-bottom: 10px; }
+        .msg { margin: 6px 0; padding: 8px 10px; background: #333333; border-radius: 6px; word-wrap: break-word; }
+        .code-display { background: #2e7d32; padding: 10px; border-radius: 6px; text-align: center; margin-bottom: 10px; font-weight: bold; font-size: 17px; letter-spacing: 1px; }
+    </style>
+</head>
+<body>
+<div class="container" id="login-box">
+    <h2>गुप्त ग्रुप चैट</h2>
+    <input type="text" id="username" placeholder="अपना नाम लिखें">
+    <button class="btn-green" onclick="startWithFirstAd(createRoom)">नया यूनिक कोड बनाएं</button>
+    <p>या</p>
+    <input type="text" id="room-code" placeholder="दोस्त का भेजा कोड डालें">
+    <button class="btn-blue" onclick="startWithFirstAd(joinRoom)">कोड से चैट में जुड़ें</button>
+    <div id="status">चैट तैयार है! अपना नाम लिखकर बटन दबाएं।</div>
+</div>
+<div class="container" id="chat-box">
+    <div class="code-display" id="active-code">रूम कोड: </div>
+    <div id="messages"></div>
+    <input type="text" id="msg-input" placeholder="संदेश लिखें...">
+    <button class="btn-green" onclick="sendMessage()">भेजें</button>
+</div>
+<div id="adModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:9999; justify-content:center; align-items:center; flex-direction:column;">
+    <div style="width:92%; max-width:450px; background:#111; padding:12px; border-radius:10px; text-align:center; border:1px solid #333;">
+        <p style="color:#ffeb3b; font-size:14px; margin:0 0 10px 0;">विज्ञापन के बाद आपकी चैट जारी रहेगी...</p>
+        <div id="video-wrapper" style="width:100%;"></div>
+        <button id="closeAdBtn" onclick="closeVideoAd()" style="display:none; margin-top:12px; padding:10px 22px; background:#ff3b30; color:#fff; border:none; border-radius:6px; font-size:15px; font-weight:bold; cursor:pointer;">विज्ञापन बंद करें (Close) ✖</button>
+    </div>
+</div>
+
+
 <script>
     const MY_VAST_AD_URL = "https:" + "//" + "butterygrandmother" + ".com/dUm/F/z.d/G/NdvcZ/GpUi/Hetmd9duHZcU-lQkaP/TYc/3/MRjTIDz/ODTPcitnNpzNc/y/MDjkQVwQMGQt";
     const THREE_MINUTES = 180000;
