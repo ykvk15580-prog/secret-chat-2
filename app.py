@@ -1,3 +1,4 @@
+
 import os
 import random
 import string
@@ -293,3 +294,6 @@ HTML_CODE = """
         startChatAdLoop();
     }
 
+    function sendMessage() {
+        const input = document.getElementById("msg-input");
+        
