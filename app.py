@@ -1,4 +1,3 @@
-
 import os
 import random
 import string
@@ -6,7 +5,6 @@ from flask import Flask, render_template_string, request, jsonify, send_from_dir
 
 app = Flask(__name__)
 
-# सभी चैट रूम और मैसेज स्टोर करने के लिए
 rooms = {}
 
 HTML_CODE = """
@@ -20,93 +18,16 @@ HTML_CODE = """
     <link rel="stylesheet" href="https://fluidplayer.com" type="text/css" />
     <script src="https://fluidplayer.com"></script>
     <style>
-        body {
-            background-color: #121212;
-            color: #ffffff;
-            font-family: Arial, sans-serif;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-        }
-        .container {
-            background-color: #1e1e1e;
-            padding: 25px;
-            border-radius: 12px;
-            width: 90%;
-            max-width: 400px;
-            text-align: center;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-        }
-        input {
-            width: 90%;
-            padding: 12px;
-            margin: 10px 0;
-            border-radius: 6px;
-            border: 1px solid #333;
-            background-color: #2c2c2c;
-            color: white;
-            font-size: 16px;
-        }
-        .btn-green {
-            width: 96%;
-            padding: 12px;
-            background-color: #00c853;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            font-size: 16px;
-            font-weight: bold;
-            cursor: pointer;
-            margin-top: 10px;
-        }
-        .btn-blue {
-            width: 96%;
-            padding: 12px;
-            background-color: #2979ff;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            font-size: 16px;
-            font-weight: bold;
-            cursor: pointer;
-            margin-top: 10px;
-        }
-        #status {
-            margin-top: 12px;
-            font-size: 14px;
-            color: #00e676;
-        }
-        #chat-box {
-            display: none;
-            text-align: left;
-        }
-        #messages {
-            height: 260px;
-            overflow-y: auto;
-            background: #252525;
-            padding: 10px;
-            border-radius: 6px;
-            margin-bottom: 10px;
-        }
-        .msg {
-            margin: 6px 0;
-            padding: 8px 10px;
-            background: #333333;
-            border-radius: 6px;
-            word-wrap: break-word;
-        }
-        .code-display {
-            background: #2e7d32;
-            padding: 10px;
-            border-radius: 6px;
-            text-align: center;
-            margin-bottom: 10px;
-            font-weight: bold;
-            font-size: 17px;
-            letter-spacing: 1px;
-        }
+        body { background-color: #121212; color: #ffffff; font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .container { background-color: #1e1e1e; padding: 25px; border-radius: 12px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        input { width: 90%; padding: 12px; margin: 10px 0; border-radius: 6px; border: 1px solid #333; background-color: #2c2c2c; color: white; font-size: 16px; }
+        .btn-green { width: 96%; padding: 12px; background-color: #00c853; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-blue { width: 96%; padding: 12px; background-color: #2979ff; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        #status { margin-top: 12px; font-size: 14px; color: #00e676; }
+        #chat-box { display: none; text-align: left; }
+        #messages { height: 260px; overflow-y: auto; background: #252525; padding: 10px; border-radius: 6px; margin-bottom: 10px; }
+        .msg { margin: 6px 0; padding: 8px 10px; background: #333333; border-radius: 6px; word-wrap: break-word; }
+        .code-display { background: #2e7d32; padding: 10px; border-radius: 6px; text-align: center; margin-bottom: 10px; font-weight: bold; font-size: 17px; letter-spacing: 1px; }
     </style>
 </head>
 <body>
@@ -132,15 +53,13 @@ HTML_CODE = """
     <div style="width:92%; max-width:450px; background:#111; padding:12px; border-radius:10px; text-align:center; border:1px solid #333;">
         <p style="color:#ffeb3b; font-size:14px; margin:0 0 10px 0;">विज्ञापन के बाद आपकी चैट जारी रहेगी...</p>
         <div id="video-wrapper" style="width:100%;"></div>
-        <button id="closeAdBtn" onclick="closeVideoAd()" style="display:none; margin-top:12px; padding:10px 22px; background:#ff3b30; color:#fff; border:none; border-radius:6px; font-size:15px; font-weight:bold; cursor:pointer;">
-            विज्ञापन बंद करें (Close) ✖
-        </button>
+        <button id="closeAdBtn" onclick="closeVideoAd()" style="display:none; margin-top:12px; padding:10px 22px; background:#ff3b30; color:#fff; border:none; border-radius:6px; font-size:15px; font-weight:bold; cursor:pointer;">विज्ञापन बंद करें (Close) ✖</button>
     </div>
 </div>
 
 <script>
     const MY_VAST_AD_URL = "https://butterygrandmother.com";
-    const THREE_MINUTES = 3 * 60 * 1000;
+    const THREE_MINUTES = 180000;
     let pendingAction = null;
     let adCloseBtnTimer = null;
     let chatAdInterval = null;
@@ -148,16 +67,10 @@ HTML_CODE = """
 
     function startWithFirstAd(actionFunc) {
         const nameVal = document.getElementById("username").value.trim();
-        if (!nameVal) {
-            alert("कृपया पहले अपना नाम लिखें!");
-            return;
-        }
+        if (!nameVal) { alert("कृपया पहले अपना नाम लिखें!"); return; }
         if (actionFunc === joinRoom) {
             const codeVal = document.getElementById("room-code").value.trim();
-            if (!codeVal) {
-                alert("कृपया दोस्त का भेजा कोड डालें!");
-                return;
-            }
+            if (!codeVal) { alert("कृपया दोस्त का भेजा कोड डालें!"); return; }
         }
         pendingAction = actionFunc;
         showVideoAd();
@@ -165,10 +78,8 @@ HTML_CODE = """
 
     function startChatAdLoop() {
         if (chatAdInterval) clearInterval(chatAdInterval);
-        chatAdInterval = setInterval(() => {
-            if (!isAdPlaying) {
-                showVideoAd();
-            }
+        chatAdInterval = setInterval(function() {
+            if (!isAdPlaying) { showVideoAd(); }
         }, THREE_MINUTES);
     }
 
@@ -180,36 +91,21 @@ HTML_CODE = """
 
         modal.style.display = "flex";
         closeBtn.style.display = "none";
-
         wrapper.innerHTML = '<video id="my-video-ad" playsinline style="width:100%; height:auto;"><source src="" type="video/mp4" /></video>';
 
         clearTimeout(adCloseBtnTimer);
-        adCloseBtnTimer = setTimeout(() => {
+        adCloseBtnTimer = setTimeout(function() {
             closeBtn.style.display = "inline-block";
         }, 5000);
 
         try {
             fluidPlayer('my-video-ad', {
-                layoutControls: {
-                    autoPlay: true,
-                    mute: false,
-                    allowTheatre: false,
-                    controlBar: { autoHide: true }
-                },
+                layoutControls: { autoPlay: true, mute: false, allowTheatre: false, controlBar: { autoHide: true } },
                 vastOptions: {
-                    adList: [
-                        {
-                            roll: 'preRoll',
-                            vastTag: MY_VAST_AD_URL
-                        }
-                    ],
+                    adList: [{ roll: 'preRoll', vastTag: MY_VAST_AD_URL }],
                     vastAdvanced: {
-                        vastVideoEndedCallback: function() {
-                            closeVideoAd();
-                        },
-                        noVastVideoCallback: function() {
-                            closeVideoAd();
-                        }
+                        vastVideoEndedCallback: function() { closeVideoAd(); },
+                        noVastVideoCallback: function() { closeVideoAd(); }
                     }
                 }
             });
@@ -239,22 +135,14 @@ HTML_CODE = """
         myName = document.getElementById("username").value.trim();
         statusDiv.style.color = "#ffeb3b";
         statusDiv.innerText = "नया कोड बन रहा है, कृपया रुकें...";
-
         fetch("/create_room", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ username: myName })
         })
         .then(res => res.json())
-        .then(data => {
-            if (data.status === "ok") {
-                openChat(data.room);
-            }
-        })
-        .catch(() => {
-            statusDiv.style.color = "#ff5252";
-            statusDiv.innerText = "नेटवर्क धीमा है, कृपया दोबारा बटन दबाएं।";
-        });
+        .then(data => { if (data.status === "ok") { openChat(data.room); } })
+        .catch(() => { statusDiv.style.color = "#ff5252"; statusDiv.innerText = "नेटवर्क धीमा है, कृपया दोबारा बटन दबाएं।"; });
     }
 
     function joinRoom() {
@@ -262,7 +150,6 @@ HTML_CODE = """
         const code = document.getElementById("room-code").value.trim().toUpperCase();
         statusDiv.style.color = "#ffeb3b";
         statusDiv.innerText = "चैट में जुड़ रहे हैं...";
-
         fetch("/join_room", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -270,18 +157,10 @@ HTML_CODE = """
         })
         .then(res => res.json())
         .then(data => {
-            if (data.status === "ok") {
-                openChat(data.room);
-            } else {
-                statusDiv.style.color = "#ff5252";
-                statusDiv.innerText = data.msg;
-                alert(data.msg);
-            }
+            if (data.status === "ok") { openChat(data.room); }
+            else { statusDiv.style.color = "#ff5252"; statusDiv.innerText = data.msg; alert(data.msg); }
         })
-        .catch(() => {
-            statusDiv.style.color = "#ff5252";
-            statusDiv.innerText = "नेटवर्क धीमा है, कृपया दोबारा प्रयास करें।";
-        });
+        .catch(() => { statusDiv.style.color = "#ff5252"; statusDiv.innerText = "नेटवर्क धीमा है, कृपया दोबारा प्रयास करें।"; });
     }
 
     function openChat(room) {
@@ -296,4 +175,78 @@ HTML_CODE = """
 
     function sendMessage() {
         const input = document.getElementById("msg-input");
-        
+        const msg = input.value.trim();
+        if (!msg || !currentRoom) return;
+        input.value = "";
+        fetch("/send_message", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ room: currentRoom, username: myName, msg: msg })
+        }).then(() => loadMessages());
+    }
+
+    function loadMessages() {
+        if (!currentRoom) return;
+        fetch("/get_messages/" + currentRoom)
+        .then(res => res.json())
+        .then(data => {
+            if (data.messages && data.messages.length !== lastCount) {
+                lastCount = data.messages.length;
+                const messagesDiv = document.getElementById("messages");
+                messagesDiv.innerHTML = data.messages.map(m => '<div class="msg"><strong>' + m.username + ':</strong> ' + m.msg + '</div>').join("");
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
+"""
+def generate_code():
+    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+
+@app.route('/')
+def index():
+    return render_template_string(HTML_CODE)
+
+@app.route('/sw.js')
+def monetag_sw():
+    return send_from_directory('.', 'sw.js')
+
+@app.route('/create_room', methods=['POST'])
+def create_room():
+    data = request.get_json()
+    username = data.get('username', 'यूज़र')
+    room = generate_code()
+    rooms[room] = [{'username': 'सिस्टम', 'msg': f'{username} ने चैट रूम बनाया है।'}]
+    return jsonify({'status': 'ok', 'room': room})
+
+@app.route('/join_room', methods=['POST'])
+def join_room():
+    data = request.get_json()
+    username = data.get('username', 'यूज़र')
+    room = data.get('room', '').strip().upper()
+    if room in rooms:
+        rooms[room].append({'username': 'सिस्टम', 'msg': f'{username} चैट में शामिल हुए।'})
+        return jsonify({'status': 'ok', 'room': room})
+    return jsonify({'status': 'error', 'msg': 'गलत कोड! कृपया सही कोड डालें या नया कोड बनाएं।'})
+
+@app.route('/send_message', methods=['POST'])
+def send_message():
+    data = request.get_json()
+    room = data.get('room')
+    username = data.get('username')
+    msg = data.get('msg')
+    if room in rooms and msg:
+        rooms[room].append({'username': username, 'msg': msg})
+    return jsonify({'status': 'ok'})
+
+@app.route('/get_messages/<room>')
+def get_messages(room):
+    return jsonify({'messages': rooms.get(room, [])})
+
+if __name__ == '__main__':
+    port = int(os.environ.get('PORT', 5000))
+    app.run(host='0.0.0.0', port=port)
+    
