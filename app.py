@@ -1,6 +1,8 @@
 import os
 import random
 import string
+import urllib.request
+import xml.etree.ElementTree as ET
 from flask import Flask, render_template_string, request, jsonify, send_from_directory
 
 app = Flask(__name__)
@@ -13,19 +15,6 @@ HTML_CODE = """<!DOCTYPE html>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="575d05425bf3abfc8d7f4e2424528fa98a8864fe" content="575d05425bf3abfc8d7f4e2424528fa98a8864fe" />
     <title>गुप्त ग्रुप चैट</title>
-    <script>
-        (function() {
-            var p = "https:" + "//" + "cdn." + "fluidplayer" + ".com/v3/current/";
-            var c = document.createElement("link");
-            c.rel = "stylesheet";
-            c.type = "text/css";
-            c.href = p + "fluidplayer.min.css";
-            document.head.appendChild(c);
-            var s = document.createElement("script");
-            s.src = p + "fluidplayer.min.js";
-            document.head.appendChild(s);
-        })();
-    </script>
     <style>
         body { background-color: #121212; color: #ffffff; font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
         .container { background-color: #1e1e1e; padding: 25px; border-radius: 12px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
@@ -55,19 +44,18 @@ HTML_CODE = """<!DOCTYPE html>
     <input type="text" id="msg-input" placeholder="संदेश लिखें...">
     <button class="btn-green" onclick="sendMessage()">भेजें</button>
 </div>
-<div id="adModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:9999; justify-content:center; align-items:center; flex-direction:column;">
-    <div style="width:92%; max-width:450px; background:#111; padding:12px; border-radius:10px; text-align:center; border:1px solid #333;">
-        <p style="color:#ffeb3b; font-size:14px; margin:0 0 10px 0;">विज्ञापन चल रहा है... (5 सेकंड बाद बंद कर सकते हैं)</p>
-        <div id="video-wrapper" style="width:100%; min-height:200px; background:#000;"></div>
-        <button id="closeAdBtn" onclick="closeVideoAd()" style="display:none; margin-top:12px; padding:10px 22px; background:#ff3b30; color:#fff; border:none; border-radius:6px; font-size:15px; font-weight:bold; cursor:pointer;">विज्ञापन बंद करें (Close) ✖</button>
+<div id="adModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); z-index:9999; justify-content:center; align-items:center; flex-direction:column;">
+    <div style="width:92%; max-width:450px; background:#111; padding:14px; border-radius:10px; text-align:center; border:1px solid #444;">
+        <p id="ad-timer-text" style="color:#ffeb3b; font-size:14px; margin:0 0 10px 0;">विज्ञापन चल रहा है... (5 सेकंड बाद बंद कर सकते हैं)</p>
+        <div id="video-wrapper" style="width:100%; min-height:200px; background:#000; display:flex; justify-content:center; align-items:center; border-radius:6px; overflow:hidden;"></div>
+        <button id="closeAdBtn" onclick="closeVideoAd()" style="display:none; margin-top:14px; padding:10px 24px; background:#ff3b30; color:#fff; border:none; border-radius:6px; font-size:15px; font-weight:bold; cursor:pointer;">विज्ञापन बंद करें (Close) ✖</button>
     </div>
 </div>
 <script>
-    const MY_VAST_AD_URL = "https:" + "//" + "butterygrandmother" + ".com/dUm/F/z.d/G/NdvcZ/GpUi/Hetmd9duHZcU-lQkaP/TYc/3/MRjTIDz/ODTPcitnNpzNc/y/MDjkQVwQMGQt";
-    const SAMPLE_MP4 = "https:" + "//" + "www.w3schools" + ".com/html/mov_bbb.mp4";
     const THREE_MINUTES = 180000;
     let pendingAction = null;
     let adCloseBtnTimer = null;
+    let adAutoEndTimer = null;
     let chatAdInterval = null;
     let isAdPlaying = false;
 
@@ -94,29 +82,48 @@ HTML_CODE = """<!DOCTYPE html>
         const modal = document.getElementById("adModal");
         const closeBtn = document.getElementById("closeAdBtn");
         const wrapper = document.getElementById("video-wrapper");
+
         modal.style.display = "flex";
         closeBtn.style.display = "none";
-        wrapper.innerHTML = '<video id="my-video-ad" muted playsinline autoplay style="width:100%; height:auto;"><source src="' + SAMPLE_MP4 + '" type="video/mp4" /></video>';
+        wrapper.innerHTML = '<p style="color:#aaa; padding:40px 10px;">विज्ञापन लोड हो रहा है...</p>';
+
         clearTimeout(adCloseBtnTimer);
-        adCloseBtnTimer = setTimeout(function() { closeBtn.style.display = "inline-block"; }, 5000);
-        try {
-            if (typeof fluidPlayer === "function") {
-                fluidPlayer('my-video-ad', {
-                    layoutControls: { autoPlay: true, mute: true, allowTheatre: false, controlBar: { autoHide: false } },
-                    vastOptions: {
-                        adList: [{ roll: 'preRoll', vastTag: MY_VAST_AD_URL }],
-                        vastAdvanced: {
-                            vastVideoEndedCallback: function() { closeVideoAd(); }
-                        }
-                    }
-                });
+        clearTimeout(adAutoEndTimer);
+
+        // ठीक 5 सेकंड बाद ही Close बटन दिखेगा (उससे पहले बॉक्स बंद नहीं होगा)
+        adCloseBtnTimer = setTimeout(function() {
+            closeBtn.style.display = "inline-block";
+        }, 5000);
+
+        // यदि यूज़र बंद न करे, तो 20 सेकंड बाद अपने आप बंद होकर चैट खुल जाएगी
+        adAutoEndTimer = setTimeout(function() {
+            closeVideoAd();
+        }, 20000);
+
+        // हमारे Python सर्वर से HilltopAds का असली वीडियो और क्लिक लिंक मंगवाएं
+        fetch("/get_vast_video")
+        .then(res => res.json())
+        .then(data => {
+            if (data.video_url) {
+                wrapper.innerHTML = '<video id="real-ad-vid" src="' + data.video_url + '" muted playsinline autoplay loop style="width:100%; height:auto; cursor:pointer;"></video>';
+                const vid = document.getElementById("real-ad-vid");
+                vid.play().catch(() => {});
+                if (data.click_url) {
+                    vid.onclick = function() { window.open(data.click_url, "_blank"); };
+                }
+            } else {
+                wrapper.innerHTML = '<div style="padding:30px; color:#fff;"><h3>प्रायोजित विज्ञापन</h3><p style="font-size:13px; color:#bbb;">कृपया 5 सेकंड प्रतीक्षा करें...</p></div>';
             }
-        } catch (e) {}
+        })
+        .catch(() => {
+            wrapper.innerHTML = '<div style="padding:30px; color:#fff;"><h3>प्रायोजित विज्ञापन</h3><p style="font-size:13px; color:#bbb;">कृपया 5 सेकंड प्रतीक्षा करें...</p></div>';
+        });
     }
 
     function closeVideoAd() {
         isAdPlaying = false;
         clearTimeout(adCloseBtnTimer);
+        clearTimeout(adAutoEndTimer);
         document.getElementById("adModal").style.display = "none";
         document.getElementById("video-wrapper").innerHTML = "";
         if (pendingAction) {
@@ -201,6 +208,32 @@ def generate_code():
 @app.route('/')
 def index():
     return render_template_string(HTML_CODE)
+
+@app.route('/get_vast_video')
+def get_vast_video():
+    vast_url = "https://" + "butterygrandmother" + ".com/dUm/F/z.d/G/NdvcZ/GpUi/Hetmd9duHZcU-lQkaP/TYc/3/MRjTIDz/ODTPcitnNpzNc/y/MDjkQVwQMGQt"
+    try:
+        req = urllib.request.Request(vast_url, headers={'User-Agent': 'Mozilla/5.0'})
+        xml_data = urllib.request.urlopen(req, timeout=5).read()
+        root = ET.fromstring(xml_data)
+        video_url = ""
+        click_url = ""
+        for mf in root.findall('.//MediaFile'):
+            if mf.attrib.get('type') == 'video/mp4' and mf.text:
+                video_url = mf.text.strip()
+                break
+        ct = root.find('.//ClickThrough')
+        if ct is not None and ct.text:
+            click_url = ct.text.strip()
+        imp = root.find('.//Impression')
+        if imp is not None and imp.text:
+            try:
+                urllib.request.urlopen(imp.text.strip(), timeout=2)
+            except Exception:
+                pass
+        return jsonify({'video_url': video_url, 'click_url': click_url})
+    except Exception:
+        return jsonify({'video_url': '', 'click_url': ''})
 
 @app.route('/sw.js')
 def monetag_sw():
