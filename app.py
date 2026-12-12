@@ -12,7 +12,6 @@ HTML_CODE = """
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-    <script src="https://quge5.com/88/tag.min.js" data-zone="322850" async data-cfasync="false"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>गुप्त ग्रुप चैट</title>
@@ -226,6 +225,9 @@ HTML_CODE = """
         });
     }
 </script>
+
+<!-- नया Vignette Banner विज्ञापन कोड -->
+<script>(function(s){s.dataset.zone='12476708',s.src='https://n6wxm.com'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
 
 </body>
 </html>
