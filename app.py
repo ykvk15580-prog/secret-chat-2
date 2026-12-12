@@ -1,10 +1,12 @@
 import os
-import random
-import string
-from flask import Flask, render_template_string, request, jsonify, send_from_directory
+from flask import Flask, render_template_string, send_from_directory
 
 app = Flask(__name__)
-rooms = {}
+
+SDK_BASE = "https://www." + "gstatic" + ".com/firebasejs/10.7.1"
+DB_URL = "https://" + "secret-chat2-b4a3d-default-rtdb.asia-southeast1.firebasedatabase" + ".app"
+AUTH_DOMAIN = "secret-chat2-b4a3d.firebaseapp" + ".com"
+STORAGE_BUCKET = "secret-chat2-b4a3d.firebasestorage" + ".app"
 
 HTML_CODE = """<!DOCTYPE html>
 <html lang="hi">
@@ -42,134 +44,161 @@ HTML_CODE = """<!DOCTYPE html>
     <input type="text" id="msg-input" placeholder="संदेश लिखें...">
     <button class="btn-green" onclick="sendMessage()">भेजें</button>
 </div>
-<script>
+<script type="module">
+    import { initializeApp } from "{{ sdk_base }}/firebase-app.js";
+    import { getDatabase, ref, set, get, push, onChildAdded } from "{{ sdk_base }}/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyDmPyA-0EsSR7ueUMSI8VQ62gmtx664vjk",
+        authDomain: "{{ auth_domain }}",
+        databaseURL: "{{ db_url }}",
+        projectId: "secret-chat2-b4a3d",
+        storageBucket: "{{ storage_bucket }}",
+        messagingSenderId: "467969175479",
+        appId: "1:467969175479:web:995214b3a0d7d740770232",
+        measurementId: "G-11H8J2D8M9"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
     let currentRoom = "";
     let myName = "";
-    let lastCount = 0;
     const statusDiv = document.getElementById("status");
 
-    function createRoom() {
+    function generateCode() {
+        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        let result = "";
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+        return result;
+    }
+
+    window.createRoom = async function() {
         myName = document.getElementById("username").value.trim();
         if (!myName) { alert("कृपया पहले अपना नाम लिखें!"); return; }
         statusDiv.style.color = "#ffeb3b";
         statusDiv.innerText = "नया कोड बन रहा है, कृपया रुकें...";
-        fetch("/create_room", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username: myName })
-        }).then(res => res.json()).then(data => { if (data.status === "ok") { openChat(data.room); } })
-        .catch(() => { statusDiv.style.color = "#ff5252"; statusDiv.innerText = "नेटवर्क धीमा है, कृपया दोबारा बटन दबाएं।"; });
-    }
+        try {
+            const room = generateCode();
+            await set(ref(db, "rooms/" + room + "/created"), true);
+            await push(ref(db, "rooms/" + room + "/messages"), {
+                username: "सिस्टम",
+                msg: myName + " ने चैट रूम बनाया है।"
+            });
+            openChat(room);
+        } catch (e) {
+            statusDiv.style.color = "#ff5252";
+            statusDiv.innerText = "नेटवर्क धीमा है, कृपया दोबारा बटन दबाएं।";
+        }
+    };
 
-    function joinRoom() {
+    window.joinRoom = async function() {
         myName = document.getElementById("username").value.trim();
         const code = document.getElementById("room-code").value.trim().toUpperCase();
         if (!myName || !code) { alert("कृपया अपना नाम और कोड दोनों डालें!"); return; }
         statusDiv.style.color = "#ffeb3b";
         statusDiv.innerText = "चैट में जुड़ रहे हैं...";
-        fetch("/join_room", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username: myName, room: code })
-        }).then(res => res.json()).then(data => {
-            if (data.status === "ok") { openChat(data.room); }
-            else { statusDiv.style.color = "#ff5252"; statusDiv.innerText = data.msg; alert(data.msg); }
-        }).catch(() => { statusDiv.style.color = "#ff5252"; statusDiv.innerText = "नेटवर्क धीमा है, कृपया दोबारा प्रयास करें।"; });
-    }
+        try {
+            const snapshot = await get(ref(db, "rooms/" + code));
+            if (snapshot.exists()) {
+                await push(ref(db, "rooms/" + code + "/messages"), {
+                    username: "सिस्टम",
+                    msg: myName + " चैट में शामिल हुए।"
+                });
+                openChat(code);
+            } else {
+                statusDiv.style.color = "#ff5252";
+                statusDiv.innerText = "गलत कोड! कृपया सही कोड डालें या नया कोड बनाएं।";
+                alert("गलत कोड! कृपया सही कोड डालें या नया कोड बनाएं।");
+            }
+        } catch (e) {
+            statusDiv.style.color = "#ff5252";
+            statusDiv.innerText = "नेटवर्क धीमा है, कृपया दोबारा प्रयास करें।";
+        }
+    };
 
     function openChat(room) {
         currentRoom = room;
         document.getElementById("login-box").style.display = "none";
         document.getElementById("chat-box").style.display = "block";
         document.getElementById("active-code").innerText = "आपका यूनिक कोड: " + currentRoom;
-        loadMessages();
-        setInterval(loadMessages, 1500);
-    }
+        const messagesDiv = document.getElementById("messages");
+        messagesDiv.innerHTML = "";
 
-    function sendMessage() {
-        const input = document.getElementById("msg-input");
-        const msg = input.value.trim();
-        if (!msg || !currentRoom) return;
-        input.value = "";
-        fetch("/send_message", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ room: currentRoom, username: myName, msg: msg })
-        }).then(() => loadMessages());
-    }
-
-    function loadMessages() {
-        if (!currentRoom) return;
-        fetch("/get_messages/" + currentRoom).then(res => res.json()).then(data => {
-            if (data.messages && data.messages.length !== lastCount) {
-                lastCount = data.messages.length;
-                const messagesDiv = document.getElementById("messages");
-                messagesDiv.innerHTML = data.messages.map(m => '<div class="msg"><strong>' + m.username + ':</strong> ' + m.msg + '</div>').join("");
+        const msgsRef = ref(db, "rooms/" + currentRoom + "/messages");
+        onChildAdded(msgsRef, (snapshot) => {
+            const m = snapshot.val();
+            if (m) {
+                const div = document.createElement("div");
+                div.className = "msg";
+                const strong = document.createElement("strong");
+                strong.textContent = m.username + ": ";
+                div.appendChild(strong);
+                div.appendChild(document.createTextNode(m.msg));
+                messagesDiv.appendChild(div);
                 messagesDiv.scrollTop = messagesDiv.scrollHeight;
             }
         });
     }
+
+    window.sendMessage = async function() {
+        const input = document.getElementById("msg-input");
+        const msg = input.value.trim();
+        if (!msg || !currentRoom) return;
+        input.value = "";
+        await push(ref(db, "rooms/" + currentRoom + "/messages"), {
+            username: myName,
+            msg: msg
+        });
+    };
 </script>
 
-<!-- HilltopAds In-Page Push विज्ञापन कोड -->
+<!-- HilltopAds In-Page Push विज्ञापन कोड (हर 1 मिनट में रिफ्रेश होगा) -->
 <script>
-(function(sewg){
-var d = document,
-    s = d.createElement('script'),
-    l = d.currentScript || d.scripts[d.scripts.length - 1];
-s.settings = sewg || {};
-s.src = "\/\/" + "untimely-hello" + ".com\/bLX.VKswd\/G\/l\/0tYVWXc_\/fe\/ml9WuwZ\/U\/l\/k\/PLTScP3\/MajTIM1xOdTEcYt\/NSz\/cvydM\/j\/YEwlMLQF";
-s.async = true;
-s.referrerPolicy = 'no-referrer-when-downgrade';
-l.parentNode.insertBefore(s, l);
-})({})
+function loadHilltopAd() {
+    var oldAd = document.getElementById("hilltop-ad-script");
+    if (oldAd) { oldAd.remove(); }
+    (function(sewg){
+        var d = document,
+            s = d.createElement('script'),
+            l = d.currentScript || d.scripts[d.scripts.length - 1];
+        s.id = "hilltop-ad-script";
+        s.settings = sewg || {};
+        s.src = "\/\/" + "untimely-hello" + ".com\/bLX.VKswd\/G\/l\/0tYVWXc_\/fe\/ml9WuwZ\/U\/l\/k\/PLTScP3\/MajTIM1xOdTEcYt\/NSz\/cvydM\/j\/YEwlMLQF";
+        s.async = true;
+        s.referrerPolicy = 'no-referrer-when-downgrade';
+        l.parentNode.insertBefore(s, l);
+    })({});
+}
+loadHilltopAd();
+setInterval(loadHilltopAd, 60000);
 </script>
 
 </body>
 </html>"""
 
-def generate_code():
-    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
-
 @app.route('/')
 def index():
-    return render_template_string(HTML_CODE)
+    return render_template_string(
+        HTML_CODE,
+        sdk_base=SDK_BASE,
+        db_url=DB_URL,
+        auth_domain=AUTH_DOMAIN,
+        storage_bucket=STORAGE_BUCKET
+    )
+
+@app.route('/ping')
+def ping():
+    return "OK", 200
 
 @app.route('/sw.js')
 def monetag_sw():
     return send_from_directory('.', 'sw.js')
-
-@app.route('/create_room', methods=['POST'])
-def create_room():
-    data = request.get_json()
-    username = data.get('username', 'यूज़र')
-    room = generate_code()
-    rooms[room] = [{'username': 'सिस्टम', 'msg': f'{username} ने चैट रूम बनाया है।'}]
-    return jsonify({'status': 'ok', 'room': room})
-
-@app.route('/join_room', methods=['POST'])
-def join_room():
-    data = request.get_json()
-    username = data.get('username', 'यूज़र')
-    room = data.get('room', '').strip().upper()
-    if room in rooms:
-        rooms[room].append({'username': 'सिस्टम', 'msg': f'{username} चैट में शामिल हुए।'})
-        return jsonify({'status': 'ok', 'room': room})
-    return jsonify({'status': 'error', 'msg': 'गलत कोड! कृपया सही कोड डालें या नया कोड बनाएं।'})
-
-@app.route('/send_message', methods=['POST'])
-def send_message():
-    data = request.get_json()
-    room = data.get('room')
-    username = data.get('username')
-    msg = data.get('msg')
-    if room in rooms and msg:
-        rooms[room].append({'username': username, 'msg': msg})
-    return jsonify({'status': 'ok'})
-
-@app.route('/get_messages/<room>')
-def get_messages(room):
-    return jsonify({'messages': rooms.get(room, [])})
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
