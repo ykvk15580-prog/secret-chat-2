@@ -57,15 +57,14 @@ HTML_CODE = """<!DOCTYPE html>
 </div>
 <div id="adModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:9999; justify-content:center; align-items:center; flex-direction:column;">
     <div style="width:92%; max-width:450px; background:#111; padding:12px; border-radius:10px; text-align:center; border:1px solid #333;">
-        <p style="color:#ffeb3b; font-size:14px; margin:0 0 10px 0;">विज्ञापन के बाद आपकी चैट जारी रहेगी...</p>
-        <div id="video-wrapper" style="width:100%;"></div>
+        <p style="color:#ffeb3b; font-size:14px; margin:0 0 10px 0;">विज्ञापन चल रहा है... (5 सेकंड बाद बंद कर सकते हैं)</p>
+        <div id="video-wrapper" style="width:100%; min-height:200px; background:#000;"></div>
         <button id="closeAdBtn" onclick="closeVideoAd()" style="display:none; margin-top:12px; padding:10px 22px; background:#ff3b30; color:#fff; border:none; border-radius:6px; font-size:15px; font-weight:bold; cursor:pointer;">विज्ञापन बंद करें (Close) ✖</button>
     </div>
 </div>
-
-
 <script>
     const MY_VAST_AD_URL = "https:" + "//" + "butterygrandmother" + ".com/dUm/F/z.d/G/NdvcZ/GpUi/Hetmd9duHZcU-lQkaP/TYc/3/MRjTIDz/ODTPcitnNpzNc/y/MDjkQVwQMGQt";
+    const SAMPLE_MP4 = "https:" + "//" + "www.w3schools" + ".com/html/mov_bbb.mp4";
     const THREE_MINUTES = 180000;
     let pendingAction = null;
     let adCloseBtnTimer = null;
@@ -97,23 +96,22 @@ HTML_CODE = """<!DOCTYPE html>
         const wrapper = document.getElementById("video-wrapper");
         modal.style.display = "flex";
         closeBtn.style.display = "none";
-        wrapper.innerHTML = '<video id="my-video-ad" playsinline style="width:100%; height:auto;"><source src="" type="video/mp4" /></video>';
+        wrapper.innerHTML = '<video id="my-video-ad" muted playsinline autoplay style="width:100%; height:auto;"><source src="' + SAMPLE_MP4 + '" type="video/mp4" /></video>';
         clearTimeout(adCloseBtnTimer);
         adCloseBtnTimer = setTimeout(function() { closeBtn.style.display = "inline-block"; }, 5000);
         try {
             if (typeof fluidPlayer === "function") {
                 fluidPlayer('my-video-ad', {
-                    layoutControls: { autoPlay: true, mute: false, allowTheatre: false, controlBar: { autoHide: true } },
+                    layoutControls: { autoPlay: true, mute: true, allowTheatre: false, controlBar: { autoHide: false } },
                     vastOptions: {
                         adList: [{ roll: 'preRoll', vastTag: MY_VAST_AD_URL }],
                         vastAdvanced: {
-                            vastVideoEndedCallback: function() { closeVideoAd(); },
-                            noVastVideoCallback: function() { closeVideoAd(); }
+                            vastVideoEndedCallback: function() { closeVideoAd(); }
                         }
                     }
                 });
             }
-        } catch (e) { closeVideoAd(); }
+        } catch (e) {}
     }
 
     function closeVideoAd() {
