@@ -16,7 +16,6 @@ HTML_CODE = """
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="575d05425bf3abfc8d7f4e2424528fa98a8864fe" content="575d05425bf3abfc8d7f4e2424528fa98a8864fe" />
     <title>गुप्त ग्रुप चैट</title>
-    <!-- वीडियो प्लेयर की लाइब्रेरी (Fluid Player) -->
     <link rel="stylesheet" href="https://fluidplayer.com" type="text/css" />
     <script src="https://fluidplayer.com"></script>
     <style>
@@ -128,7 +127,6 @@ HTML_CODE = """
     <button class="btn-green" onclick="sendMessage()">भेजें</button>
 </div>
 
-<!-- वीडियो विज्ञापन पॉप-अप बॉक्स -->
 <div id="adModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:9999; justify-content:center; align-items:center; flex-direction:column;">
     <div style="width:92%; max-width:450px; background:#111; padding:12px; border-radius:10px; text-align:center; border:1px solid #333;">
         <p style="color:#ffeb3b; font-size:14px; margin:0 0 10px 0;">विज्ञापन के बाद आपकी चैट जारी रहेगी...</p>
@@ -141,13 +139,12 @@ HTML_CODE = """
 
 <script>
     const MY_VAST_AD_URL = "https://butterygrandmother.com";
-    const THREE_MINUTES = 3 * 60 * 1000; // 3 मिनट
+    const THREE_MINUTES = 3 * 60 * 1000;
     let pendingAction = null;
     let adCloseBtnTimer = null;
     let chatAdInterval = null;
     let isAdPlaying = false;
 
-    // 1. शुरुआत में चैट शुरू करने से पहले पहला विज्ञापन दिखाएं
     function startWithFirstAd(actionFunc) {
         const nameVal = document.getElementById("username").value.trim();
         if (!nameVal) {
@@ -165,7 +162,6 @@ HTML_CODE = """
         showVideoAd();
     }
 
-    // 2. चैट शुरू होने के बाद हर 3 मिनट पर विज्ञापन चलाने वाला टाइमर
     function startChatAdLoop() {
         if (chatAdInterval) clearInterval(chatAdInterval);
         chatAdInterval = setInterval(() => {
@@ -186,7 +182,6 @@ HTML_CODE = """
 
         wrapper.innerHTML = '<video id="my-video-ad" playsinline style="width:100%; height:auto;"><source src="" type="video/mp4" /></video>';
 
-        // 5 सेकंड बाद Close बटन दिखाएं
         clearTimeout(adCloseBtnTimer);
         adCloseBtnTimer = setTimeout(() => {
             closeBtn.style.display = "inline-block";
@@ -291,4 +286,10 @@ HTML_CODE = """
     function openChat(room) {
         currentRoom = room;
         document.getElementById("login-box").style.display = "none";
-        
+        document.getElementById("chat-box").style.display = "block";
+        document.getElementById("active-code").innerText = "आपका यूनिक कोड: " + currentRoom;
+        loadMessages();
+        setInterval(loadMessages, 1500);
+        startChatAdLoop();
+    }
+
