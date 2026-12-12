@@ -16,6 +16,9 @@ HTML_CODE = """
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="575d05425bf3abfc8d7f4e2424528fa98a8864fe" content="575d05425bf3abfc8d7f4e2424528fa98a8864fe" />
     <title>गुप्त ग्रुप चैट</title>
+    <!-- वीडियो प्लेयर की लाइब्रेरी (Fluid Player) -->
+    <link rel="stylesheet" href="https://fluidplayer.com" type="text/css" />
+    <script src="https://fluidplayer.com"></script>
     <style>
         body {
             background-color: #121212;
@@ -111,10 +114,10 @@ HTML_CODE = """
 <div class="container" id="login-box">
     <h2>गुप्त ग्रुप चैट</h2>
     <input type="text" id="username" placeholder="अपना नाम लिखें">
-    <button class="btn-green" onclick="createRoom()">नया यूनिक कोड बनाएं</button>
+    <button class="btn-green" onclick="startWithFirstAd(createRoom)">नया यूनिक कोड बनाएं</button>
     <p>या</p>
     <input type="text" id="room-code" placeholder="दोस्त का भेजा कोड डालें">
-    <button class="btn-blue" onclick="joinRoom()">कोड से चैट में जुड़ें</button>
+    <button class="btn-blue" onclick="startWithFirstAd(joinRoom)">कोड से चैट में जुड़ें</button>
     <div id="status">चैट तैयार है! अपना नाम लिखकर बटन दबाएं।</div>
 </div>
 
@@ -125,7 +128,112 @@ HTML_CODE = """
     <button class="btn-green" onclick="sendMessage()">भेजें</button>
 </div>
 
+<!-- वीडियो विज्ञापन पॉप-अप बॉक्स -->
+<div id="adModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:9999; justify-content:center; align-items:center; flex-direction:column;">
+    <div style="width:92%; max-width:450px; background:#111; padding:12px; border-radius:10px; text-align:center; border:1px solid #333;">
+        <p style="color:#ffeb3b; font-size:14px; margin:0 0 10px 0;">विज्ञापन के बाद आपकी चैट जारी रहेगी...</p>
+        <div id="video-wrapper" style="width:100%;"></div>
+        <button id="closeAdBtn" onclick="closeVideoAd()" style="display:none; margin-top:12px; padding:10px 22px; background:#ff3b30; color:#fff; border:none; border-radius:6px; font-size:15px; font-weight:bold; cursor:pointer;">
+            विज्ञापन बंद करें (Close) ✖
+        </button>
+    </div>
+</div>
+
 <script>
+    const MY_VAST_AD_URL = "https://butterygrandmother.com";
+    const THREE_MINUTES = 3 * 60 * 1000; // 3 मिनट
+    let pendingAction = null;
+    let adCloseBtnTimer = null;
+    let chatAdInterval = null;
+    let isAdPlaying = false;
+
+    // 1. शुरुआत में चैट शुरू करने से पहले पहला विज्ञापन दिखाएं
+    function startWithFirstAd(actionFunc) {
+        const nameVal = document.getElementById("username").value.trim();
+        if (!nameVal) {
+            alert("कृपया पहले अपना नाम लिखें!");
+            return;
+        }
+        if (actionFunc === joinRoom) {
+            const codeVal = document.getElementById("room-code").value.trim();
+            if (!codeVal) {
+                alert("कृपया दोस्त का भेजा कोड डालें!");
+                return;
+            }
+        }
+        pendingAction = actionFunc;
+        showVideoAd();
+    }
+
+    // 2. चैट शुरू होने के बाद हर 3 मिनट पर विज्ञापन चलाने वाला टाइमर
+    function startChatAdLoop() {
+        if (chatAdInterval) clearInterval(chatAdInterval);
+        chatAdInterval = setInterval(() => {
+            if (!isAdPlaying) {
+                showVideoAd();
+            }
+        }, THREE_MINUTES);
+    }
+
+    function showVideoAd() {
+        isAdPlaying = true;
+        const modal = document.getElementById("adModal");
+        const closeBtn = document.getElementById("closeAdBtn");
+        const wrapper = document.getElementById("video-wrapper");
+
+        modal.style.display = "flex";
+        closeBtn.style.display = "none";
+
+        wrapper.innerHTML = '<video id="my-video-ad" playsinline style="width:100%; height:auto;"><source src="" type="video/mp4" /></video>';
+
+        // 5 सेकंड बाद Close बटन दिखाएं
+        clearTimeout(adCloseBtnTimer);
+        adCloseBtnTimer = setTimeout(() => {
+            closeBtn.style.display = "inline-block";
+        }, 5000);
+
+        try {
+            fluidPlayer('my-video-ad', {
+                layoutControls: {
+                    autoPlay: true,
+                    mute: false,
+                    allowTheatre: false,
+                    controlBar: { autoHide: true }
+                },
+                vastOptions: {
+                    adList: [
+                        {
+                            roll: 'preRoll',
+                            vastTag: MY_VAST_AD_URL
+                        }
+                    ],
+                    vastAdvanced: {
+                        vastVideoEndedCallback: function() {
+                            closeVideoAd();
+                        },
+                        noVastVideoCallback: function() {
+                            closeVideoAd();
+                        }
+                    }
+                }
+            });
+        } catch (e) {
+            closeVideoAd();
+        }
+    }
+
+    function closeVideoAd() {
+        isAdPlaying = false;
+        clearTimeout(adCloseBtnTimer);
+        document.getElementById("adModal").style.display = "none";
+        document.getElementById("video-wrapper").innerHTML = "";
+        if (pendingAction) {
+            const fn = pendingAction;
+            pendingAction = null;
+            fn();
+        }
+    }
+
     let currentRoom = "";
     let myName = "";
     let lastCount = 0;
@@ -133,10 +241,6 @@ HTML_CODE = """
 
     function createRoom() {
         myName = document.getElementById("username").value.trim();
-        if (!myName) {
-            alert("कृपया पहले अपना नाम लिखें!");
-            return;
-        }
         statusDiv.style.color = "#ffeb3b";
         statusDiv.innerText = "नया कोड बन रहा है, कृपया रुकें...";
 
@@ -160,10 +264,6 @@ HTML_CODE = """
     function joinRoom() {
         myName = document.getElementById("username").value.trim();
         const code = document.getElementById("room-code").value.trim().toUpperCase();
-        if (!myName || !code) {
-            alert("कृपया अपना नाम और कोड दोनों डालें!");
-            return;
-        }
         statusDiv.style.color = "#ffeb3b";
         statusDiv.innerText = "चैट में जुड़ रहे हैं...";
 
@@ -191,90 +291,4 @@ HTML_CODE = """
     function openChat(room) {
         currentRoom = room;
         document.getElementById("login-box").style.display = "none";
-        document.getElementById("chat-box").style.display = "block";
-        document.getElementById("active-code").innerText = "आपका यूनिक कोड: " + currentRoom;
-        loadMessages();
-        setInterval(loadMessages, 1500);
-    }
-
-    function sendMessage() {
-        const input = document.getElementById("msg-input");
-        const msg = input.value.trim();
-        if (!msg || !currentRoom) return;
-
-        input.value = "";
-        fetch("/send_message", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ room: currentRoom, username: myName, msg: msg })
-        }).then(() => loadMessages());
-    }
-
-    function loadMessages() {
-        if (!currentRoom) return;
-        fetch("/get_messages/" + currentRoom)
-        .then(res => res.json())
-        .then(data => {
-            if (data.messages && data.messages.length !== lastCount) {
-                lastCount = data.messages.length;
-                const messagesDiv = document.getElementById("messages");
-                messagesDiv.innerHTML = data.messages.map(m =>
-                    `<div class="msg"><strong>${m.username}:</strong> ${m.msg}</div>`
-                ).join("");
-                messagesDiv.scrollTop = messagesDiv.scrollHeight;
-            }
-        });
-    }
-</script>
-
-</body>
-</html>
-"""
-
-def generate_code():
-    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
-
-@app.route('/')
-def index():
-    return render_template_string(HTML_CODE)
-
-@app.route('/sw.js')
-def monetag_sw():
-    return send_from_directory('.', 'sw.js')
-
-@app.route('/create_room', methods=['POST'])
-def create_room():
-    data = request.get_json()
-    username = data.get('username', 'यूज़र')
-    room = generate_code()
-    rooms[room] = [{'username': 'सिस्टम', 'msg': f'{username} ने चैट रूम बनाया है।'}]
-    return jsonify({'status': 'ok', 'room': room})
-
-@app.route('/join_room', methods=['POST'])
-def join_room():
-    data = request.get_json()
-    username = data.get('username', 'यूज़र')
-    room = data.get('room', '').strip().upper()
-    if room in rooms:
-        rooms[room].append({'username': 'सिस्टम', 'msg': f'{username} चैट में शामिल हुए।'})
-        return jsonify({'status': 'ok', 'room': room})
-    return jsonify({'status': 'error', 'msg': 'गलत कोड! कृपया सही कोड डालें या नया कोड बनाएं।'})
-
-@app.route('/send_message', methods=['POST'])
-def send_message():
-    data = request.get_json()
-    room = data.get('room')
-    username = data.get('username')
-    msg = data.get('msg')
-    if room in rooms and msg:
-        rooms[room].append({'username': username, 'msg': msg})
-    return jsonify({'status': 'ok'})
-
-@app.route('/get_messages/<room>')
-def get_messages(room):
-    return jsonify({'messages': rooms.get(room, [])})
-
-if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port)
-    
+        
