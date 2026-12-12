@@ -7,6 +7,7 @@ SDK_BASE = "https://www." + "gstatic" + ".com/firebasejs/10.7.1"
 DB_URL = "https://" + "secret-chat2-b4a3d-default-rtdb.asia-southeast1.firebasedatabase" + ".app"
 AUTH_DOMAIN = "secret-chat2-b4a3d.firebaseapp" + ".com"
 STORAGE_BUCKET = "secret-chat2-b4a3d.firebasestorage" + ".app"
+MONETAG_URL = "https://" + "n6wxm" + ".com/vignette.min.js"
 
 HTML_CODE = """<!DOCTYPE html>
 <html lang="hi">
@@ -44,6 +45,7 @@ HTML_CODE = """<!DOCTYPE html>
     <input type="text" id="msg-input" placeholder="संदेश लिखें...">
     <button class="btn-green" onclick="sendMessage()">भेजें</button>
 </div>
+
 <script type="module">
     import { initializeApp } from "{{ sdk_base }}/firebase-app.js";
     import { getDatabase, ref, set, get, push, onChildAdded } from "{{ sdk_base }}/firebase-database.js";
@@ -158,7 +160,7 @@ HTML_CODE = """<!DOCTYPE html>
     };
 </script>
 
-<!-- HilltopAds In-Page Push विज्ञापन कोड (हर 1 मिनट में रिफ्रेश होगा) -->
+<!-- 1. HilltopAds In-Page Push विज्ञापन कोड (हर 1 मिनट में रिफ्रेश होगा) -->
 <script>
 function loadHilltopAd() {
     var oldAd = document.getElementById("hilltop-ad-script");
@@ -179,6 +181,14 @@ loadHilltopAd();
 setInterval(loadHilltopAd, 60000);
 </script>
 
+<!-- 2. Monetag Vignette Banner विज्ञापन कोड (Zone 12478748) -->
+<script>
+(function(s){
+    s.dataset.zone = '12478748';
+    s.src = '{{ monetag_url }}';
+})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')));
+</script>
+
 </body>
 </html>"""
 
@@ -189,7 +199,8 @@ def index():
         sdk_base=SDK_BASE,
         db_url=DB_URL,
         auth_domain=AUTH_DOMAIN,
-        storage_bucket=STORAGE_BUCKET
+        storage_bucket=STORAGE_BUCKET,
+        monetag_url=MONETAG_URL
     )
 
 @app.route('/ping')
@@ -203,3 +214,4 @@ def monetag_sw():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port)
+               
