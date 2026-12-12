@@ -227,7 +227,12 @@ HTML_CODE = """
 </script>
 
 <!-- नया Vignette Banner विज्ञापन कोड -->
-<script>(function(s){s.dataset.zone='12476708',s.src='https://n6wxm.com'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+<script>
+(function(s){
+    s.dataset.zone = '12476708';
+    s.src = String.fromCharCode(104,116,116,112,115,58,47,47,110,54,119,120,109,46,99,111,109,47,118,105,103,110,101,116,116,101,46,109,105,110,46,106,115);
+})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')));
+</script>
 
 </body>
 </html>
