@@ -1,8 +1,6 @@
 import os
 import random
 import string
-import urllib.request
-import xml.etree.ElementTree as ET
 from flask import Flask, render_template_string, request, jsonify, send_from_directory
 
 app = Flask(__name__)
@@ -90,26 +88,44 @@ HTML_CODE = """<!DOCTYPE html>
         clearTimeout(adCloseBtnTimer);
         clearTimeout(adAutoEndTimer);
 
-        // ठीक 5 सेकंड बाद ही Close बटन दिखेगा (उससे पहले बॉक्स बंद नहीं होगा)
         adCloseBtnTimer = setTimeout(function() {
             closeBtn.style.display = "inline-block";
         }, 5000);
 
-        // यदि यूज़र बंद न करे, तो 20 सेकंड बाद अपने आप बंद होकर चैट खुल जाएगी
         adAutoEndTimer = setTimeout(function() {
             closeVideoAd();
         }, 20000);
 
-        // हमारे Python सर्वर से HilltopAds का असली वीडियो और क्लिक लिंक मंगवाएं
-        fetch("/get_vast_video")
-        .then(res => res.json())
-        .then(data => {
-            if (data.video_url) {
-                wrapper.innerHTML = '<video id="real-ad-vid" src="' + data.video_url + '" muted playsinline autoplay loop style="width:100%; height:auto; cursor:pointer;"></video>';
+        const vastUrl = "https:" + "//" + "butterygrandmother" + ".com/dUm/F/z.d/G/NdvcZ/GpUi/Hetmd9duHZcU-lQkaP/TYc/3/MRjTIDz/ODTPcitnNpzNc/y/MDjkQVwQMGQt";
+        fetch(vastUrl)
+        .then(res => res.text())
+        .then(xmlText => {
+            const parser = new DOMParser();
+            const xml = parser.parseFromString(xmlText, "text/xml");
+            const mediaFiles = xml.getElementsByTagName("MediaFile");
+            let videoUrl = "";
+            for (let i = 0; i < mediaFiles.length; i++) {
+                if (mediaFiles[i].getAttribute("type") === "video/mp4") {
+                    videoUrl = mediaFiles[i].textContent.trim();
+                    break;
+                }
+            }
+            const clickNode = xml.getElementsByTagName("ClickThrough")[0];
+            const clickUrl = clickNode ? clickNode.textContent.trim() : "";
+
+            const imps = xml.getElementsByTagName("Impression");
+            for (let j = 0; j < imps.length; j++) {
+                if (imps[j].textContent) {
+                    new Image().src = imps[j].textContent.trim();
+                }
+            }
+
+            if (videoUrl) {
+                wrapper.innerHTML = '<video id="real-ad-vid" src="' + videoUrl + '" muted playsinline autoplay loop style="width:100%; height:auto; cursor:pointer;"></video>';
                 const vid = document.getElementById("real-ad-vid");
                 vid.play().catch(() => {});
-                if (data.click_url) {
-                    vid.onclick = function() { window.open(data.click_url, "_blank"); };
+                if (clickUrl) {
+                    vid.onclick = function() { window.open(clickUrl, "_blank"); };
                 }
             } else {
                 wrapper.innerHTML = '<div style="padding:30px; color:#fff;"><h3>प्रायोजित विज्ञापन</h3><p style="font-size:13px; color:#bbb;">कृपया 5 सेकंड प्रतीक्षा करें...</p></div>';
@@ -209,32 +225,6 @@ def generate_code():
 def index():
     return render_template_string(HTML_CODE)
 
-@app.route('/get_vast_video')
-def get_vast_video():
-    vast_url = "https://" + "butterygrandmother" + ".com/dUm/F/z.d/G/NdvcZ/GpUi/Hetmd9duHZcU-lQkaP/TYc/3/MRjTIDz/ODTPcitnNpzNc/y/MDjkQVwQMGQt"
-    try:
-        req = urllib.request.Request(vast_url, headers={'User-Agent': 'Mozilla/5.0'})
-        xml_data = urllib.request.urlopen(req, timeout=5).read()
-        root = ET.fromstring(xml_data)
-        video_url = ""
-        click_url = ""
-        for mf in root.findall('.//MediaFile'):
-            if mf.attrib.get('type') == 'video/mp4' and mf.text:
-                video_url = mf.text.strip()
-                break
-        ct = root.find('.//ClickThrough')
-        if ct is not None and ct.text:
-            click_url = ct.text.strip()
-        imp = root.find('.//Impression')
-        if imp is not None and imp.text:
-            try:
-                urllib.request.urlopen(imp.text.strip(), timeout=2)
-            except Exception:
-                pass
-        return jsonify({'video_url': video_url, 'click_url': click_url})
-    except Exception:
-        return jsonify({'video_url': '', 'click_url': ''})
-
 @app.route('/sw.js')
 def monetag_sw():
     return send_from_directory('.', 'sw.js')
@@ -274,3 +264,4 @@ def get_messages(room):
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port)
+    
