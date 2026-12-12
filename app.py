@@ -13,6 +13,13 @@ HTML_CODE = """<!DOCTYPE html>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="575d05425bf3abfc8d7f4e2424528fa98a8864fe" content="575d05425bf3abfc8d7f4e2424528fa98a8864fe" />
     <title>गुप्त ग्रुप चैट</title>
+    <script>
+        (function() {
+            var s = document.createElement("script");
+            s.src = "https:" + "//" + "imasdk.googleapis" + ".com/js/sdkloader/ima3.js";
+            document.head.appendChild(s);
+        })();
+    </script>
     <style>
         body { background-color: #121212; color: #ffffff; font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
         .container { background-color: #1e1e1e; padding: 25px; border-radius: 12px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
@@ -44,18 +51,25 @@ HTML_CODE = """<!DOCTYPE html>
 </div>
 <div id="adModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); z-index:9999; justify-content:center; align-items:center; flex-direction:column;">
     <div style="width:92%; max-width:450px; background:#111; padding:14px; border-radius:10px; text-align:center; border:1px solid #444;">
-        <p id="ad-timer-text" style="color:#ffeb3b; font-size:14px; margin:0 0 10px 0;">विज्ञापन चल रहा है... (5 सेकंड बाद बंद कर सकते हैं)</p>
-        <div id="video-wrapper" style="width:100%; min-height:200px; background:#000; display:flex; justify-content:center; align-items:center; border-radius:6px; overflow:hidden;"></div>
+        <p style="color:#ffeb3b; font-size:14px; margin:0 0 10px 0;">विज्ञापन के बाद आपकी चैट जारी रहेगी...</p>
+        <div id="ima-main-container" style="position:relative; width:100%; height:230px; background:#000; border-radius:6px; overflow:hidden;">
+            <video id="ima-content-video" muted playsinline style="width:100%; height:100%;"></video>
+            <div id="ima-ad-container" style="position:absolute; top:0; left:0; width:100%; height:100%;"></div>
+        </div>
         <button id="closeAdBtn" onclick="closeVideoAd()" style="display:none; margin-top:14px; padding:10px 24px; background:#ff3b30; color:#fff; border:none; border-radius:6px; font-size:15px; font-weight:bold; cursor:pointer;">विज्ञापन बंद करें (Close) ✖</button>
     </div>
 </div>
 <script>
+    const MY_VAST_URL = "https:" + "//" + "butterygrandmother" + ".com/dUm/F/z.d/G/NdvcZ/GpUi/Hetmd9duHZcU-lQkaP/TYc/3/MRjTIDz/ODTPcitnNpzNc/y/MDjkQVwQMGQt";
     const THREE_MINUTES = 180000;
     let pendingAction = null;
     let adCloseBtnTimer = null;
-    let adAutoEndTimer = null;
+    let adSafetyTimer = null;
     let chatAdInterval = null;
     let isAdPlaying = false;
+    let adsManager = null;
+    let adsLoader = null;
+    let adDisplayContainer = null;
 
     function startWithFirstAd(actionFunc) {
         const nameVal = document.getElementById("username").value.trim();
@@ -79,69 +93,71 @@ HTML_CODE = """<!DOCTYPE html>
         isAdPlaying = true;
         const modal = document.getElementById("adModal");
         const closeBtn = document.getElementById("closeAdBtn");
-        const wrapper = document.getElementById("video-wrapper");
+        const adContainer = document.getElementById("ima-ad-container");
+        const videoEl = document.getElementById("ima-content-video");
 
         modal.style.display = "flex";
         closeBtn.style.display = "none";
-        wrapper.innerHTML = '<p style="color:#aaa; padding:40px 10px;">विज्ञापन लोड हो रहा है...</p>';
 
         clearTimeout(adCloseBtnTimer);
-        clearTimeout(adAutoEndTimer);
+        clearTimeout(adSafetyTimer);
 
         adCloseBtnTimer = setTimeout(function() {
             closeBtn.style.display = "inline-block";
         }, 5000);
 
-        adAutoEndTimer = setTimeout(function() {
+        adSafetyTimer = setTimeout(function() {
             closeVideoAd();
-        }, 20000);
+        }, 25000);
 
-        const vastUrl = "https:" + "//" + "butterygrandmother" + ".com/dUm/F/z.d/G/NdvcZ/GpUi/Hetmd9duHZcU-lQkaP/TYc/3/MRjTIDz/ODTPcitnNpzNc/y/MDjkQVwQMGQt";
-        fetch(vastUrl)
-        .then(res => res.text())
-        .then(xmlText => {
-            const parser = new DOMParser();
-            const xml = parser.parseFromString(xmlText, "text/xml");
-            const mediaFiles = xml.getElementsByTagName("MediaFile");
-            let videoUrl = "";
-            for (let i = 0; i < mediaFiles.length; i++) {
-                if (mediaFiles[i].getAttribute("type") === "video/mp4") {
-                    videoUrl = mediaFiles[i].textContent.trim();
-                    break;
-                }
+        try {
+            if (typeof google === "undefined" || !google.ima) {
+                return;
             }
-            const clickNode = xml.getElementsByTagName("ClickThrough")[0];
-            const clickUrl = clickNode ? clickNode.textContent.trim() : "";
+            if (adsManager) {
+                adsManager.destroy();
+                adsManager = null;
+            }
+            adContainer.innerHTML = "";
+            adDisplayContainer = new google.ima.AdDisplayContainer(adContainer, videoEl);
+            adDisplayContainer.initialize();
 
-            const imps = xml.getElementsByTagName("Impression");
-            for (let j = 0; j < imps.length; j++) {
-                if (imps[j].textContent) {
-                    new Image().src = imps[j].textContent.trim();
-                }
-            }
+            adsLoader = new google.ima.AdsLoader(adDisplayContainer);
+            adsLoader.addEventListener(google.ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED, function(e) {
+                const renderSettings = new google.ima.AdsRenderingSettings();
+                adsManager = e.getAdsManager(videoEl, renderSettings);
 
-            if (videoUrl) {
-                wrapper.innerHTML = '<video id="real-ad-vid" src="' + videoUrl + '" muted playsinline autoplay loop style="width:100%; height:auto; cursor:pointer;"></video>';
-                const vid = document.getElementById("real-ad-vid");
-                vid.play().catch(() => {});
-                if (clickUrl) {
-                    vid.onclick = function() { window.open(clickUrl, "_blank"); };
-                }
-            } else {
-                wrapper.innerHTML = '<div style="padding:30px; color:#fff;"><h3>प्रायोजित विज्ञापन</h3><p style="font-size:13px; color:#bbb;">कृपया 5 सेकंड प्रतीक्षा करें...</p></div>';
-            }
-        })
-        .catch(() => {
-            wrapper.innerHTML = '<div style="padding:30px; color:#fff;"><h3>प्रायोजित विज्ञापन</h3><p style="font-size:13px; color:#bbb;">कृपया 5 सेकंड प्रतीक्षा करें...</p></div>';
-        });
+                adsManager.addEventListener(google.ima.AdEvent.Type.ALL_ADS_COMPLETED, function() { closeVideoAd(); });
+                adsManager.addEventListener(google.ima.AdEvent.Type.COMPLETE, function() { closeVideoAd(); });
+                adsManager.addEventListener(google.ima.AdErrorEvent.Type.AD_ERROR, function() {
+                    if (adsManager) adsManager.destroy();
+                });
+
+                const w = adContainer.offsetWidth || 320;
+                const h = adContainer.offsetHeight || 230;
+                adsManager.init(w, h, google.ima.ViewMode.NORMAL);
+                adsManager.start();
+            }, false);
+
+            adsLoader.addEventListener(google.ima.AdErrorEvent.Type.AD_ERROR, function() {}, false);
+
+            const adsRequest = new google.ima.AdsRequest();
+            adsRequest.adTagUrl = MY_VAST_URL;
+            adsRequest.linearAdSlotWidth = 320;
+            adsRequest.linearAdSlotHeight = 230;
+            adsLoader.requestAds(adsRequest);
+        } catch (err) {}
     }
 
     function closeVideoAd() {
         isAdPlaying = false;
         clearTimeout(adCloseBtnTimer);
-        clearTimeout(adAutoEndTimer);
+        clearTimeout(adSafetyTimer);
+        if (adsManager) {
+            try { adsManager.destroy(); } catch (e) {}
+            adsManager = null;
+        }
         document.getElementById("adModal").style.display = "none";
-        document.getElementById("video-wrapper").innerHTML = "";
         if (pendingAction) {
             const fn = pendingAction;
             pendingAction = null;
@@ -264,4 +280,4 @@ def get_messages(room):
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port)
-    
+           
