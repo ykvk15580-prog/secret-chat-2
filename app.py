@@ -7,7 +7,7 @@ SDK_BASE = "https://www." + "gstatic" + ".com/firebasejs/10.7.1"
 DB_URL = "https://" + "secret-chat2-b4a3d-default-rtdb.asia-southeast1.firebasedatabase" + ".app"
 AUTH_DOMAIN = "secret-chat2-b4a3d.firebaseapp" + ".com"
 STORAGE_BUCKET = "secret-chat2-b4a3d.firebasestorage" + ".app"
-MONETAG_URL = "https://" + "n6wxm" + ".com/vignette.min.js"
+MONETAG_IPP_URL = "https://" + "nap5k" + ".com/tag.min.js"
 
 HTML_CODE = """<!DOCTYPE html>
 <html lang="hi">
@@ -66,6 +66,7 @@ HTML_CODE = """<!DOCTYPE html>
 
     let currentRoom = "";
     let myName = "";
+    let userChatCount = 0;
     const statusDiv = document.getElementById("status");
 
     function generateCode() {
@@ -157,6 +158,12 @@ HTML_CODE = """<!DOCTYPE html>
             username: myName,
             msg: msg
         });
+        
+        // चैट मैसेज गिनने और 2 मैसेज पर Monetag विज्ञापन चालू करने की शर्त
+        userChatCount++;
+        if (userChatCount >= 2 && window.triggerMonetagIPP) {
+            window.triggerMonetagIPP();
+        }
     };
 </script>
 
@@ -181,12 +188,23 @@ loadHilltopAd();
 setInterval(loadHilltopAd, 60000);
 </script>
 
-<!-- 2. Monetag Vignette Banner विज्ञापन कोड (Zone 12478748) -->
+<!-- 2. Monetag In-Page Push विज्ञापन कोड (Zone 12481961 - 2 मिनट या 2 चैट पर चलेगा) -->
 <script>
-(function(s){
-    s.dataset.zone = '12478748';
-    s.src = '{{ monetag_url }}';
-})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')));
+let monetagLoaded = false;
+
+window.triggerMonetagIPP = function() {
+    if (monetagLoaded) return;
+    monetagLoaded = true;
+    (function(s){
+        s.dataset.zone = '12481961';
+        s.src = '{{ monetag_ipp_url }}';
+    })([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')));
+};
+
+// शर्त 1: वेबसाइट पर 2 मिनट (120,000 मिलीसेकंड) पूरे होने पर विज्ञापन चालू होगा
+setTimeout(function() {
+    window.triggerMonetagIPP();
+}, 120000);
 </script>
 
 </body>
@@ -200,7 +218,7 @@ def index():
         db_url=DB_URL,
         auth_domain=AUTH_DOMAIN,
         storage_bucket=STORAGE_BUCKET,
-        monetag_url=MONETAG_URL
+        monetag_ipp_url=MONETAG_IPP_URL
     )
 
 @app.route('/ping')
@@ -214,4 +232,4 @@ def monetag_sw():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port)
-               
+    
